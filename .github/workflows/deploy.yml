@@ -1,0 +1,70 @@
+name: Deploy Christmas Wonderland
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: github-pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+
+      - name: Install game dependencies
+        working-directory: snoopy-winter-wonderland
+        run: npm ci
+
+      - name: Build Snoopy Winter Wonderland
+        working-directory: snoopy-winter-wonderland
+        run: npm run build
+
+      - name: Prepare website
+        run: |
+          mkdir -p _site
+
+          rsync -a \
+            --exclude='.git' \
+            --exclude='.github' \
+            --exclude='_site' \
+            --exclude='snoopy-winter-wonderland' \
+            --exclude='node_modules' \
+            ./ _site/
+
+          mkdir -p _site/snoopy-winter-wonderland/dist
+
+          cp -a snoopy-winter-wonderland/dist/. \
+            _site/snoopy-winter-wonderland/dist/
+
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload website
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: _site
+
+      - name: Deploy website
+        id: deployment
+        uses: actions/deploy-pages@v4

@@ -1,0 +1,242 @@
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+html,
+body {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #b9d9f2;
+}
+
+#app {
+  width: 100%;
+  height: 100%;
+}
+
+canvas {
+  display: block;
+}
+
+/* ======================================
+   ROBLOX-STYLE PROXIMITY PROMPT
+   ====================================== */
+
+.interaction-prompt {
+  position: fixed;
+
+  display: flex;
+  align-items: center;
+  gap: 12px;
+
+  padding: 10px 16px 10px 10px;
+
+  min-width: 170px;
+
+  background: rgba(22, 25, 32, 0.92);
+
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  border-radius: 12px;
+
+  color: white;
+
+  font-family: Arial, sans-serif;
+  text-align: left;
+
+  box-shadow: 0 5px 20px rgba(0, 0, 0, 0.2);
+
+  backdrop-filter: blur(8px);
+
+  transform: translate(-50%, -50%) scale(0.92);
+
+  opacity: 0;
+  visibility: hidden;
+
+  pointer-events: none;
+
+  transition:
+    opacity 0.18s ease,
+    transform 0.18s ease,
+    visibility 0.18s;
+
+  cursor: pointer;
+
+  user-select: none;
+
+  z-index: 1000;
+}
+
+.interaction-prompt.visible {
+  opacity: 1;
+  visibility: visible;
+
+  pointer-events: auto;
+
+  transform: translate(-50%, -50%) scale(1);
+}
+
+.interaction-prompt.visible:hover {
+  background: rgba(45, 49, 59, 0.96);
+
+  transform: translate(-50%, -50%) scale(1.05);
+}
+
+.interaction-prompt.visible:active {
+  transform: translate(-50%, -50%) scale(0.96);
+}
+
+/* Keyboard icon */
+
+.interaction-key {
+  display: flex;
+
+  align-items: center;
+  justify-content: center;
+
+  width: 36px;
+  height: 36px;
+
+  flex-shrink: 0;
+
+  background: rgba(255, 255, 255, 0.12);
+
+  border: 2px solid rgba(255, 255, 255, 0.75);
+
+  border-radius: 8px;
+
+  font-size: 19px;
+  font-weight: 700;
+}
+
+/* Text container */
+
+.interaction-content {
+  display: flex;
+
+  flex-direction: column;
+
+  gap: 4px;
+}
+
+.interaction-title {
+  font-size: 11px;
+
+  font-weight: 400;
+
+  color: #bfc5cf;
+}
+
+.interaction-action {
+  font-size: 15px;
+
+  font-weight: 600;
+
+  color: #ffffff;
+
+  white-space: nowrap;
+}
+
+/* ======================================
+   TIRE SWING RIDING HUD
+   ====================================== */
+
+.riding-hud {
+  position: fixed;
+
+  bottom: 35px;
+  left: 50%;
+
+  transform: translate(-50%, 15px);
+
+  padding: 15px 22px;
+
+  background: rgba(22, 25, 32, 0.92);
+
+  border: 1px solid rgba(255, 255, 255, 0.15);
+
+  border-radius: 14px;
+
+  backdrop-filter: blur(10px);
+
+  box-shadow: 0 5px 25px rgba(0, 0, 0, 0.2);
+
+  color: white;
+
+  font-family: Arial, sans-serif;
+
+  text-align: center;
+
+  opacity: 0;
+  visibility: hidden;
+
+  pointer-events: none;
+
+  transition:
+    opacity 0.2s ease,
+    transform 0.2s ease,
+    visibility 0.2s;
+
+  z-index: 1000;
+}
+
+.riding-hud.visible {
+  opacity: 1;
+  visibility: visible;
+
+  transform: translate(-50%, 0);
+}
+
+.riding-title {
+  font-size: 16px;
+  font-weight: 700;
+
+  margin-bottom: 12px;
+}
+
+.riding-controls {
+  display: flex;
+
+  align-items: center;
+  justify-content: center;
+
+  flex-wrap: wrap;
+
+  gap: 18px;
+}
+
+.riding-controls span {
+  display: flex;
+
+  align-items: center;
+
+  gap: 7px;
+
+  font-size: 13px;
+
+  white-space: nowrap;
+}
+
+.riding-controls kbd {
+  display: inline-flex;
+
+  align-items: center;
+  justify-content: center;
+
+  min-width: 28px;
+  height: 28px;
+
+  padding: 0 7px;
+
+  background: rgba(255, 255, 255, 0.12);
+
+  border: 1px solid rgba(255, 255, 255, 0.6);
+
+  border-radius: 6px;
+
+  font-family: Arial, sans-serif;
+  font-size: 12px;
+  font-weight: 700;
+}

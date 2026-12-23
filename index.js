@@ -3,7 +3,7 @@ import {
   shadeAurora,
 } from "./scenes/environments/northernLights.js";
 
-export function createTreeRenderer() {
+export function createTreeRenderer(onCharacterClick) {
   const controller = new AbortController();
 
   function listen(target, event, handler, options = {}) {
@@ -14,6 +14,34 @@ export function createTreeRenderer() {
   }
 
   const canvas = document.getElementById("scene");
+  let pickingBuffer = null;
+  let hoveredCharacter = null;
+  let pointerPosition = null;
+  let pointerStart = null;
+  let characterInteractionReady = false;
+
+  function getCharacterAt(clientX, clientY) {
+    if (!pickingBuffer || !characterInteractionReady) {
+      return null;
+    }
+
+    const rect = canvas.getBoundingClientRect();
+
+    const x = ((clientX - rect.left) * width) / rect.width;
+    const y = ((clientY - rect.top) * height) / rect.height;
+
+    const col = Math.floor(x / CELL_W);
+    const row = Math.floor(y / CELL_H);
+
+    if (col < 0 || col >= cols || row < 0 || row >= rows) {
+      return null;
+    }
+
+    const slot = pickingBuffer[row * cols + col];
+
+    return slot?.characterId || null;
+  }
+
   const ctx = canvas.getContext("2d");
   const hudStats = document.getElementById("hud-stats");
 
@@ -46,6 +74,9 @@ export function createTreeRenderer() {
   let lastMouseX = 0;
   let lastMouseY = 0;
   let spinSpeed = 0.6;
+
+  let transitioning = false;
+  let transitionSpinMultiplier = 1;
 
   const BUILD_DURATION = 8.5;
   let startTime = performance.now();
@@ -2547,24 +2578,87 @@ export function createTreeRenderer() {
   listen(window, "resize", resize);
 
   listen(canvas, "pointerdown", (e) => {
+    if (e.button !== 0 || !e.isPrimary) return;
+
+    pointerStart = {
+      x: e.clientX,
+      y: e.clientY,
+      id: e.pointerId,
+      character: getCharacterAt(e.clientX, e.clientY),
+      dragged: false,
+    };
+
     isDragging = true;
     lastMouseX = e.clientX;
     lastMouseY = e.clientY;
   });
 
   listen(window, "pointermove", (e) => {
-    if (!isDragging) return;
+    if (!e.isPrimary) return;
+
+    pointerPosition = {
+      x: e.clientX,
+      y: e.clientY,
+    };
+
+    if (!isDragging || !pointerStart) return;
+
+    const distance = Math.hypot(
+      e.clientX - pointerStart.x,
+      e.clientY - pointerStart.y,
+    );
+
+    // Distinguish a click from a drag.
+    if (distance > 6) {
+      pointerStart.dragged = true;
+    }
+
+    if (!pointerStart.dragged) return;
+
     const dx = e.clientX - lastMouseX;
     const dy = e.clientY - lastMouseY;
+
     lastMouseX = e.clientX;
     lastMouseY = e.clientY;
 
     rotY += dx * 0.008;
+
     pitchX = Math.max(-0.45, Math.min(0.65, pitchX + dy * 0.006));
   });
 
-  listen(window, "pointerup", () => {
+  listen(window, "pointerup", (e) => {
+    if (!pointerStart || pointerStart.id !== e.pointerId) return;
+
+    const start = pointerStart;
+
+    const distance = Math.hypot(e.clientX - start.x, e.clientY - start.y);
+
+    const clickedCharacter = getCharacterAt(e.clientX, e.clientY);
+
     isDragging = false;
+    pointerStart = null;
+
+    if (
+      !start.dragged &&
+      distance <= 6 &&
+      start.character &&
+      start.character === clickedCharacter
+    ) {
+      onCharacterClick?.(clickedCharacter, {
+        x: e.clientX,
+        y: e.clientY,
+      });
+    }
+  });
+
+  listen(window, "pointercancel", () => {
+    isDragging = false;
+    pointerStart = null;
+  });
+
+  listen(canvas, "pointerleave", () => {
+    pointerPosition = null;
+    hoveredCharacter = null;
   });
 
   listen(btnReplay, "click", () => {
@@ -2695,8 +2789,12 @@ export function createTreeRenderer() {
     const elapsed = (now - startTime) / 1000;
     const buildProgress = Math.min(1, elapsed / BUILD_DURATION);
 
+    if (transitioning) {
+      transitionSpinMultiplier *= Math.exp(-4 * dt);
+    }
+
     if (!isDragging) {
-      rotY += spinSpeed * dt;
+      rotY += spinSpeed * transitionSpinMultiplier * dt;
     }
 
     if (buildProgress >= 1 && !santaAutoTriggered) {
@@ -2738,7 +2836,7 @@ export function createTreeRenderer() {
     const centerX = width * 0.5;
     const centerY = height * 0.53;
 
-    function projectAndPlot(v, applyTreeSpin) {
+    function projectAndPlot(v, applyTreeSpin, characterId = null) {
       let x = v.x;
       let y = v.y;
       let z = v.z;
@@ -2784,6 +2882,7 @@ export function createTreeRenderer() {
           ny: pny,
           nz: pnz,
           viewNz: pnz,
+          characterId,
         };
       }
     }
@@ -2810,8 +2909,9 @@ export function createTreeRenderer() {
     // Render Snoopy and Woodstock when selected.
     if (selectedCharacters.has("snoopy")) {
       const snoopyVoxels = getSnoopyAndWoodstockVoxels(elapsed);
+
       for (let i = 0; i < snoopyVoxels.length; i++) {
-        projectAndPlot(snoopyVoxels[i], false);
+        projectAndPlot(snoopyVoxels[i], false, "snoopy");
       }
     }
 
@@ -2880,6 +2980,20 @@ export function createTreeRenderer() {
       }
     }
 
+    pickingBuffer = cellBuffer;
+    characterInteractionReady = buildProgress >= 1;
+
+    hoveredCharacter =
+      pointerPosition && !isDragging
+        ? getCharacterAt(pointerPosition.x, pointerPosition.y)
+        : null;
+
+    canvas.style.cursor = isDragging
+      ? "grabbing"
+      : hoveredCharacter
+        ? "pointer"
+        : "grab";
+
     ctx.font = `700 ${Math.round(CELL_H * 1.05)}px "JetBrains Mono", "Fira Code", Consolas, monospace`;
     ctx.textBaseline = "top";
 
@@ -2906,6 +3020,10 @@ export function createTreeRenderer() {
           },
           elapsed,
         );
+
+        if (hoveredCharacter && slot.characterId === hoveredCharacter) {
+          styled.glow = Math.max(styled.glow || 0, 4);
+        }
 
         if (styled.color !== lastColor) {
           ctx.fillStyle = styled.color;
@@ -2942,6 +3060,11 @@ export function createTreeRenderer() {
   startChristmasMusic();
 
   return {
+    beginTransition() {
+      transitioning = true;
+      isDragging = false;
+    },
+
     render() {
       render(performance.now());
     },
